@@ -1,0 +1,44 @@
+name: Deploy to Firebase Hosting
+
+on:
+  push:
+    branches:
+      - landing-page
+  workflow_dispatch:
+
+concurrency:
+  group: firebase-hosting-live
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # A branch contém apenas o index.html; a configuração do Firebase
+      # é gerada aqui para não poluir a branch.
+      - name: Prepare Firebase config
+        run: |
+          mkdir -p public
+          cp index.html public/index.html
+          cat > .firebaserc <<'EOF'
+          { "projects": { "default": "espaco-natalia" } }
+          EOF
+          cat > firebase.json <<'EOF'
+          {
+            "hosting": {
+              "public": "public",
+              "ignore": ["firebase.json", "**/.*"],
+              "rewrites": [{ "source": "**", "destination": "/index.html" }]
+            }
+          }
+          EOF
+
+      - name: Deploy to live channel
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ESPACO_NATALIA }}
+          projectId: espaco-natalia
+          channelId: live
